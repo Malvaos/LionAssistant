@@ -141,17 +141,73 @@ pub fn run_with_options(
 
 fn push_message(window: &AppWindow, role: &str, content: &str) {
     let model = window.get_messages();
-    let model = model
-        .as_any()
-        .downcast_ref::<slint::VecModel<ChatMessage>>()
-        .expect("messages model is always the VecModel set in ui::run");
-    model.push(ChatMessage {
-        role: role.into(),
-        content: content.into(),
-        time: format_time(),
-    });
+    if let Some(vec_model) = model.as_any().downcast_ref::<slint::VecModel<ChatMessage>>() {
+        vec_model.push(ChatMessage {
+            role: role.into(),
+            content: content.into(),
+            time: format_time(),
+        });
+    }
 }
 
 fn format_time() -> slint::SharedString {
     chrono::Local::now().format("%H:%M").to_string().into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashSet;
+
+    #[test]
+    fn catalog_includes_lfm2_5_lfm3_d1_and_edge_models() {
+        let items = catalog_model_items();
+        assert!(items.len() >= 9);
+        assert!(items.iter().any(|m| m.id.as_str() == "lfm2.5-2.6b" && m.is_lfm));
+        assert!(items.iter().any(|m| m.id.as_str() == "lfm3-omni-2b" && m.is_lfm && m.is_multimodal));
+        assert!(items.iter().any(|m| !m.is_lfm));
+    }
+
+    #[test]
+    fn catalog_model_ids_are_unique_and_non_empty() {
+        let items = catalog_model_items();
+        let mut seen = HashSet::new();
+        for item in &items {
+            assert!(!item.id.is_empty());
+            assert!(!item.display_name.is_empty());
+            assert!(!item.ram_label.is_empty());
+            assert!(!item.use_case.is_empty());
+            assert!(seen.insert(item.id.to_string()), "duplicate model id {}", item.id);
+        }
+    }
+
+    #[test]
+    fn catalog_formats_context_labels_cleanly() {
+        let items = catalog_model_items();
+        for item in &items {
+            assert!(item.context_label.ends_with("ctx"));
+        }
+        let lfm3 = items.iter().find(|m| m.id.as_str() == "lfm3-1.7b").unwrap();
+        assert_eq!(lfm3.context_label.as_str(), "256K ctx");
+    }
+
+    #[test]
+    fn catalog_multimodal_flag_matches_modalities_text() {
+        for item in catalog_model_items() {
+            let has_mm = ["Image", "Video", "Audio", "Vision"]
+                .iter()
+                .any(|k| item.modalities.contains(k));
+            assert_eq!(item.is_multimodal, has_mm, "mismatch for {}", item.id);
+        }
+    }
+
+    #[test]
+    fn format_time_returns_hh_mm_string() {
+        let t = format_time();
+        let bytes = t.as_bytes();
+        assert_eq!(bytes.len(), 5);
+        assert_eq!(bytes[2], b':');
+        assert!(bytes[0].is_ascii_digit() && bytes[1].is_ascii_digit());
+        assert!(bytes[3].is_ascii_digit() && bytes[4].is_ascii_digit());
+    }
 }

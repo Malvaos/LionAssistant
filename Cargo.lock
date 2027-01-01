@@ -5942,7 +5942,6 @@ dependencies = [
  "common",
  "serde_json",
  "tokio",
- "tracing",
 ]
 
 [[package]]

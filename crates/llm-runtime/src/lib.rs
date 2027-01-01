@@ -76,6 +76,9 @@ struct ParsedEndpoint {
 }
 
 fn parse_local_http_url(raw: &str) -> anyhow::Result<ParsedEndpoint> {
+    if raw.bytes().any(|b| b.is_ascii_control() || b == b' ') {
+        anyhow::bail!("invalid control or whitespace character in api_base_url");
+    }
     let rest = raw
         .strip_prefix("http://")
         .ok_or_else(|| anyhow::anyhow!("LfmBackend only supports plain local http:// endpoints (got {raw:?})"))?;
@@ -184,7 +187,15 @@ impl LfmBackend {
             anyhow::bail!("local LFM runtime returned HTTP {status_code}: {}", resp_body.trim());
         }
 
-        let json: serde_json::Value = serde_json::from_str(resp_body.trim())?;
+        let decoded_body = if headers
+            .to_ascii_lowercase()
+            .contains("transfer-encoding: chunked")
+        {
+            decode_chunked_body(resp_body)?
+        } else {
+            resp_body.to_string()
+        };
+        let json: serde_json::Value = serde_json::from_str(decoded_body.trim())?;
         if let Some(content) = json
             .pointer("/choices/0/message/content")
             .and_then(|v| v.as_str())
@@ -199,6 +210,28 @@ impl LfmBackend {
         }
         anyhow::bail!("unexpected JSON shape from LFM runtime (missing choices[0].message.content)")
     }
+}
+
+
+fn decode_chunked_body(mut input: &str) -> anyhow::Result<String> {
+    let mut out = String::new();
+    loop {
+        let Some((size_line, rest)) = input.split_once("\r\n") else {
+            anyhow::bail!("malformed chunked HTTP response");
+        };
+        let hex_len = size_line.split(';').next().unwrap_or("").trim();
+        let chunk_len = usize::from_str_radix(hex_len, 16)
+            .map_err(|e| anyhow::anyhow!("invalid chunk size {hex_len:?}: {e}"))?;
+        if chunk_len == 0 {
+            break;
+        }
+        if rest.len() < chunk_len {
+            anyhow::bail!("truncated chunked HTTP body");
+        }
+        out.push_str(&rest[..chunk_len]);
+        input = rest[chunk_len..].strip_prefix("\r\n").unwrap_or(&rest[chunk_len..]);
+    }
+    Ok(out)
 }
 
 impl ResponseGenerator for LfmBackend {
@@ -412,5 +445,18 @@ mod tests {
         );
         let backend = LfmBackend::new(cfg).unwrap();
         assert!(!backend.is_reachable());
+    }
+
+    #[test]
+    fn rejects_crlf_and_header_injection_in_endpoint_url() {
+        assert!(parse_local_http_url("http://127.0.0.1:11434/v1\r\nX-Injected: 1").is_err());
+        assert!(parse_local_http_url("http://127.0.0.1:11434/v1 HTTP/1.1").is_err());
+    }
+
+    #[test]
+    fn decodes_chunked_transfer_encoding_body() {
+        let chunked = "1b\r\n{\"choices\":[{\"text\":\"ok\"}]}\r\n0\r\n\r\n";
+        let decoded = decode_chunked_body(chunked).unwrap();
+        assert_eq!(decoded, "{\"choices\":[{\"text\":\"ok\"}]}");
     }
 }

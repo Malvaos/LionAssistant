@@ -2,7 +2,7 @@ import { Palette, Theme, Size, Radius, Space, Typo } from "theme.slint";
 import { Glyph, ThemeIcon, Button, ButtonKind } from "@malva";
 import { ScrollView } from "std-widgets.slint";
 
-export { Palette, Theme }
+export { Palette }
 
 // Chat message model (`role` is "user" | "assistant" | "system").
 export struct ChatMessage {
@@ -726,7 +726,7 @@ export component AppWindow inherits Window {
     in-out property <string> active-section: "Chat";
     in-out property <bool> sidebar-open: false;
     property <bool> is-compact: root.width < 720px;
-    property <length> sidebar-width: (!root.is-compact || root.sidebar-open) ? 232px : 0px;
+    property <length> docked-sidebar-width: root.is-compact ? 0px : 232px;
     callback send-message(string);
     callback model-selected(string);
 
@@ -734,28 +734,25 @@ export component AppWindow inherits Window {
         width: root.width;
         height: root.height;
 
-        Sidebar {
+        // Docked sidebar on desktop (>= 720px)
+        if !root.is-compact : Sidebar {
             x: 0px;
             y: 0px;
-            width: root.sidebar-width;
+            width: 232px;
             height: parent.height;
             clip: true;
-            visible: root.sidebar-width > 0px;
             selected <=> root.active-section;
             message-count: root.messages.length;
             model-count: root.catalog-models.length;
             nav-selected(section) => {
                 root.active-section = section;
-                if root.is-compact {
-                    root.sidebar-open = false;
-                }
             }
         }
 
         VerticalLayout {
-            x: root.sidebar-width;
+            x: root.docked-sidebar-width;
             y: 0px;
-            width: parent.width - root.sidebar-width;
+            width: parent.width - root.docked-sidebar-width;
             height: parent.height;
 
             // 56px Header with 44px Malva hit targets, Malva glyphs & active model pill
@@ -850,9 +847,9 @@ export component AppWindow inherits Window {
                             }
                         }
 
-                        // Light / Dark Mode button with Malva sun/moon glyph
+                        // Light / Dark Mode button with Malva sun/moon glyph (compact 44px on mobile)
                         Rectangle {
-                            min-width: 112px;
+                            min-width: root.is-compact ? 44px : 112px;
                             height: Size.control-lg;
                             border-radius: Palette.radius-md;
                             background: theme-touch.has-hover ? Palette.surface-hover : Palette.surface-elevated;
@@ -883,7 +880,7 @@ export component AppWindow inherits Window {
                                     }
                                 }
 
-                                Text {
+                                if !root.is-compact : Text {
                                     text: Palette.dark ? "Light" : "Dark";
                                     font-family: Palette.font-family;
                                     font-size: Palette.font-sm;
@@ -1050,6 +1047,33 @@ export component AppWindow inherits Window {
                     : "gear";
                 description: "The \{root.active-section} workspace panel is connected to the shell navigation and ready for backend data binding.";
                 back-to-chat => { root.active-section = "Chat"; }
+            }
+        }
+
+        // Compact mobile (< 720px) overlay drawer with @malva Theme.scrim backdrop
+        if root.is-compact && root.sidebar-open : Rectangle {
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: parent.height;
+            background: Theme.scrim;
+
+            TouchArea {
+                clicked => { root.sidebar-open = false; }
+            }
+
+            Sidebar {
+                x: 0px;
+                y: 0px;
+                width: 232px;
+                height: parent.height;
+                selected <=> root.active-section;
+                message-count: root.messages.length;
+                model-count: root.catalog-models.length;
+                nav-selected(section) => {
+                    root.active-section = section;
+                    root.sidebar-open = false;
+                }
             }
         }
     }
