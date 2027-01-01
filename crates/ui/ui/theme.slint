@@ -1,0 +1,70 @@
+// Lion Assistant design tokens backed directly by the official Malva OS
+// UI Toolkit (`@malva` -> `third_party/Malva-ui-toolkit/slint/malva.slint`).
+//
+// Syncing `Palette.dark <=> Theme.dark` ensures every `@malva` component,
+// `Glyph`, `ThemeIcon`, and Lion Assistant surface switches light/dark mode
+// atomically with Malva OS plum (#8C3274) / orchid (#B84F9F) / mallow (#DC73C2)
+// and plum-charcoal surfaces (#161617 / #1E1E1F / #29292B).
+import { Theme, Size, Radius, Space, Typo, Motion } from "@malva";
+
+export { Theme, Size, Radius, Space, Typo, Motion }
+
+export global Palette {
+    in-out property <bool> dark <=> Theme.dark;
+
+    // 60% Canvas & 30% Elevated Surfaces (Malva OS tokens)
+    out property <color> window-bg: Theme.bg;
+    out property <color> sidebar-bg: Theme.panel;
+    out property <color> surface: Theme.surface;
+    out property <color> surface-elevated: Theme.raised;
+    out property <color> surface-hover: Theme.secondary-hover;
+
+    // Typography
+    out property <color> text-primary: Theme.text;
+    out property <color> text-secondary: Theme.text-2;
+    out property <color> text-on-accent: Theme.on-accent;
+
+    // Borders & Structural Dividers
+    out property <color> border-color: Theme.border;
+    out property <color> border-subtle: Theme.line;
+
+    // 10% Brand Accent (Malva plum on light, orchid on dark)
+    out property <color> accent: Theme.accent;
+    out property <color> accent-hover: Theme.accent-hover;
+    out property <color> accent-pressed: Theme.accent-press;
+    out property <color> accent-soft: Theme.accent-tint;
+    out property <color> accent-text: Theme.accent-text;
+
+    // Semantic Status (Malva leaf green)
+    out property <color> status-ok: Theme.success;
+    out property <color> status-ok-soft: Theme.success-soft;
+
+    // Chat Bubbles & Composer Input
+    out property <color> user-bubble: dark ? #2D1F2A : #F1E6F0;
+    out property <color> user-bubble-border: dark ? #5D2950 : #DEC3E0;
+    out property <color> assistant-bubble: Theme.surface;
+    out property <color> system-bubble: Theme.panel;
+    out property <color> input-bg: Theme.field;
+    out property <color> input-disabled-bg: Theme.surface-hi;
+
+    // Concentric Radii (from @malva Radius)
+    out property <length> radius-sm: Radius.sm;
+    out property <length> radius-md: Radius.lg;
+    out property <length> radius-lg: Radius.xxl;
+    out property <length> radius-pill: Radius.pill;
+
+    // 8px Spatial Grid (4px fine step, from @malva Space)
+    out property <length> space-xs: Space.s1;
+    out property <length> space-sm: Space.s2;
+    out property <length> space-md: Space.s4;
+    out property <length> space-lg: Space.s5;
+
+    // Typography Scale (12px floor, Inter + JetBrains Mono from @malva Theme)
+    out property <string> font-family: Theme.font-family;
+    out property <string> font-mono: Theme.font-mono;
+    out property <length> font-xs: Theme.font-footnote;
+    out property <length> font-sm: Theme.font-body;
+    out property <length> font-base: Theme.font-callout;
+    out property <length> font-lg: Theme.font-headline;
+    out property <length> font-xl: Theme.font-title;
+}

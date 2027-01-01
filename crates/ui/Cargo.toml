@@ -1,0 +1,17 @@
+[package]
+name = "ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Slint desktop UI shell: main window, theme system, sidebar navigation, LFM/AnythingLLM Models Hub, chat view, composer."
+
+[build-dependencies]
+slint-build = "1"
+
+[dependencies]
+common = { workspace = true }
+event-bus = { workspace = true }
+model-registry = { workspace = true }
+chrono = { workspace = true }
+tokio = { workspace = true }
+slint = "1"

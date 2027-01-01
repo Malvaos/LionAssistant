@@ -1,0 +1,325 @@
+// selection-menu.slint — what appears over selected text: a dark capsule of actions (Cut, Copy, Paste, a red Delete and a round › button
+// for a second page) and a handle at each end of the selection.
+//
+//   SelectionMenu     the capsule alone: a page of actions, and a second page behind the round › button
+//   SelectionHandle   one end of the selection: a line the height of the text with a knob above (the start) or below (the end)
+//   SelectionCallout  both handles and the capsule, placed from two points: the start and the end of the selection
+//
+// The capsule is dark in the light theme too, like the one on a phone, so it reads over any text. It has no tail; the handles
+// say where the selection is. Pointer only: every action is also a shortcut, so none of the cells is a keyboard stop.
+import { Theme } from "global.slint";
+import { Icon, Icons } from "icons.slint";
+import { Pressable } from "pressable.slint";
+
+// One action of the capsule. `id` is what `picked` reports; `danger` draws it in red (Delete).
+export struct SelectionAction {
+    id: string,
+    text: string,
+    danger: bool,
+}
+
+component ActionCell inherits Rectangle {
+    in property <string> text;
+    in property <bool> danger: false;
+    in property <bool> divider: false;
+    in property <color> label-color: #f5f5f7;
+    in property <color> danger-color: #ff7a85;
+    callback clicked();
+    preferred-width: lbl.preferred-width + 32px;
+    horizontal-stretch: 0;
+    border-radius: 18px;
+    background: hit.pressed ? #ffffff2e : (hit.hovered ? #ffffff17 : Theme.clear);
+    animate background { duration: Theme.duration-press; }
+    lbl := Text {
+        x: 16px;
+        height: parent.height;
+        text: root.text;
+        font-size: Theme.font-callout;
+        font-weight: Theme.weight-medium;
+        color: root.danger ? root.danger-color : root.label-color;
+        vertical-alignment: center;
+    }
+    Rectangle {
+        x: parent.width - 0.5px;
+        y: 12px;
+        width: 1px;
+        height: parent.height - 24px;
+        background: #ffffff40;
+        visible: root.divider;
+    }
+    hit := Pressable {
+        keyboard: false;
+        ring-corner: 18px;
+        accessible-label: root.text;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+component PageButton inherits Rectangle {
+    // false: › to the second page; true: ‹ back to the first
+    in property <bool> back: false;
+    in property <color> fill: Theme.accent;
+    callback clicked();
+    preferred-width: 36px;
+    horizontal-stretch: 0;
+    Rectangle {
+        width: 36px;
+        height: 36px;
+        border-radius: 18px;
+        background: hit.pressed ? root.fill.darker(0.25) : (hit.hovered ? root.fill.brighter(0.12) : root.fill);
+        animate background { duration: Theme.duration-press; }
+        Icon {
+            x: 8px;
+            y: 8px;
+            size: 20px;
+            d: Icons.chevron-right;
+            tint: #ffffff;
+            transform-rotation: root.back ? 180deg : 0deg;
+        }
+    }
+    hit := Pressable {
+        keyboard: false;
+        ring-corner: 18px;
+        accessible-label: root.back ? "Back" : "More";
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+// The capsule alone. Its width follows the page it shows; `more` says which page.
+export component SelectionMenu inherits Rectangle {
+    in property <[SelectionAction]> actions;
+    in property <[SelectionAction]> more-actions;
+    // false: the first page; true: the second (the round button switches)
+    in-out property <bool> more: false;
+    // the accent of the round button
+    in property <color> accent: Theme.dark ? Theme.accent : Theme.accent.brighter(0.2);
+    callback picked(string);
+    property <bool> has-more: root.more-actions.length > 0;
+    // a page that has nothing behind it must not stay on the second one
+    property <bool> on-second: root.more && root.has-more;
+    out property <length> menu-width: root.on-second ? page2.preferred-width + 8px : page1.preferred-width + 8px;
+
+    width: root.menu-width;
+    height: 44px;
+    border-radius: 22px;
+    background: Theme.dark ? #3a3a3cf5 : #1d1d1ff2;
+    border-width: 1px;
+    border-color: #ffffff1f;
+    drop-shadow-blur: 24px;
+    drop-shadow-color: Theme.shadow-strong;
+    drop-shadow-offset-y: 8px;
+    clip: true;
+    animate width { duration: Theme.duration-slow; easing: Theme.ease-spring; }
+    accessible-role: list;
+
+    Rectangle {
+        x: 4px;
+        y: 3px;
+        width: page1.preferred-width;
+        height: 36px;
+        opacity: root.on-second ? 0 : 1;
+        visible: self.opacity > 0.01;
+        animate opacity { duration: Theme.duration-base; easing: Theme.ease-soft; }
+        page1 := HorizontalLayout {
+            for a[i] in root.actions: ActionCell {
+                text: a.text;
+                danger: a.danger;
+                divider: i < root.actions.length - 1;
+                clicked => {
+                    root.picked(a.id);
+                }
+            }
+            if root.has-more: PageButton {
+                fill: root.accent;
+                clicked => {
+                    root.more = true;
+                }
+            }
+        }
+    }
+    Rectangle {
+        x: 4px;
+        y: 3px;
+        width: page2.preferred-width;
+        height: 36px;
+        opacity: root.on-second ? 1 : 0;
+        visible: self.opacity > 0.01;
+        animate opacity { duration: Theme.duration-base; easing: Theme.ease-soft; }
+        page2 := HorizontalLayout {
+            PageButton {
+                back: true;
+                fill: root.accent;
+                clicked => {
+                    root.more = false;
+                }
+            }
+            for a[i] in root.more-actions: ActionCell {
+                text: a.text;
+                danger: a.danger;
+                divider: i < root.more-actions.length - 1;
+                clicked => {
+                    root.picked(a.id);
+                }
+            }
+        }
+    }
+}
+
+// One end of a selection. Place it so that its top edge is the top of the text line: `knob-above` puts the knob over the line (the
+// start of the selection), otherwise under it (the end). The box is a little wider and taller than what is drawn, so a finger
+// finds it; dragging it reports where the pointer is in the window.
+export component SelectionHandle inherits Rectangle {
+    in property <length> line-height: 20px;
+    in property <length> knob: 12px;
+    in property <bool> knob-above: true;
+    in property <color> tint: Theme.accent;
+    // what a screen reader says: "Selection start" / "Selection end"
+    in property <string> label: root.knob-above ? "Selection start" : "Selection end";
+    out property <bool> dragging: hit.pressed;
+    // the pointer, in window coordinates
+    out property <length> pointer-x: hit.absolute-position.x + hit.mouse-x;
+    out property <length> pointer-y: hit.absolute-position.y + hit.mouse-y;
+    // where the line of the selection starts inside this box (the box begins above it for a knob above, at it otherwise)
+    out property <length> line-top: root.knob-above ? root.knob + 4px : 3px;
+    callback grabbed();
+    callback moved();
+    callback released();
+    width: 32px;
+    height: root.knob + root.line-height + 8px;
+
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: root.line-top;
+        width: 2px;
+        height: root.line-height;
+        background: root.tint;
+    }
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: root.knob-above ? root.line-top - root.knob + 1px : root.line-top + root.line-height - 1px;
+        width: root.knob;
+        height: root.knob;
+        border-radius: root.knob / 2;
+        background: root.tint;
+        transform-scale: root.dragging ? 1.25 : 1;
+        animate transform-scale { duration: Theme.duration-fast; easing: Theme.ease-spring; }
+    }
+    hit := TouchArea {
+        mouse-cursor: MouseCursor.pointer;
+        accessible-role: button;
+        accessible-label: root.label;
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down && e.button == PointerEventButton.left {
+                root.grabbed();
+            } else if e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel {
+                root.released();
+            }
+        }
+        moved => {
+            root.moved();
+        }
+    }
+}
+
+// The handles and the capsule over a text area. Lay it over the area (same size) and give it the two ends of the selection in its own
+// coordinates: `start-x`/`start-y` is the top left of the first selected character, `end-x`/`end-y` that of the place the
+// selection ends. It draws the capsule above the selection (below it when there is no room above) and keeps it inside.
+export component SelectionCallout inherits Rectangle {
+    // true: a selection, with a handle at each end; false: only the capsule, at the caret (the start)
+    in property <bool> ranged: true;
+    in property <bool> menu-shown: true;
+    in property <length> start-x;
+    in property <length> start-y;
+    in property <length> end-x;
+    in property <length> end-y;
+    in property <length> line-height: 20px;
+    in property <length> knob: 12px;
+    in property <[SelectionAction]> actions;
+    in property <[SelectionAction]> more-actions;
+    in-out property <bool> more: false;
+    in property <color> tint: Theme.accent;
+    out property <bool> dragging: sh.dragging || eh.dragging;
+    callback picked(string);
+    // "start" or "end" was taken; then the text point under it (this component's coordinates, the middle of the line) as it moves;
+    // then it was let go.
+    callback grabbed(string);
+    callback dragged(string, length, length);
+    callback released();
+
+    property <length> gap: 8px;
+    property <length> edge: 6px;
+    property <length> menu-h: 44px;
+    property <bool> multi-line: root.end-y - root.start-y > root.line-height / 2;
+    property <length> over: root.ranged ? root.knob : 0px;
+    property <bool> room-above: root.start-y - root.over - root.gap - root.menu-h >= root.edge;
+    property <length> below-y: (root.ranged ? root.end-y + root.line-height + root.knob : root.start-y + root.line-height) + root.gap;
+    property <length> menu-y: root.room-above ? root.start-y - root.over - root.gap - root.menu-h
+        : min(root.below-y, root.height - root.menu-h - root.edge);
+    property <length> mid-x: (root.ranged && !root.multi-line) ? (root.start-x + root.end-x) / 2
+        : (root.ranged ? min(root.start-x + 90px, root.width / 2) : root.start-x);
+    property <length> grab-dx;
+    property <length> grab-dy;
+    // some part of the selection is inside the area (the capsule goes with it)
+    property <bool> on-screen: (root.start-y + root.line-height > 0 && root.start-y < root.height) || (root.end-y + root.line-height > 0 && root.end-y < root.height) || (root.start-y < 0 && root.end-y > root.height);
+    clip: true;
+
+    sh := SelectionHandle {
+        visible: root.ranged;
+        x: root.start-x - self.width / 2 + 1px;
+        y: root.start-y - self.line-top;
+        line-height: root.line-height;
+        knob: root.knob;
+        knob-above: true;
+        tint: root.tint;
+        grabbed => {
+            root.grab-dx = self.pointer-x - self.absolute-position.x - (self.width / 2 - 1px);
+            root.grab-dy = self.pointer-y - self.absolute-position.y - self.line-top - root.line-height / 2;
+            root.grabbed("start");
+        }
+        moved => {
+            root.dragged("start", self.pointer-x - root.absolute-position.x - root.grab-dx, self.pointer-y - root.absolute-position.y - root.grab-dy);
+        }
+        released => {
+            root.released();
+        }
+    }
+    eh := SelectionHandle {
+        visible: root.ranged;
+        x: root.end-x - self.width / 2 + 1px;
+        y: root.end-y - self.line-top;
+        line-height: root.line-height;
+        knob: root.knob;
+        knob-above: false;
+        tint: root.tint;
+        grabbed => {
+            root.grab-dx = self.pointer-x - self.absolute-position.x - (self.width / 2 - 1px);
+            root.grab-dy = self.pointer-y - self.absolute-position.y - self.line-top - root.line-height / 2;
+            root.grabbed("end");
+        }
+        moved => {
+            root.dragged("end", self.pointer-x - root.absolute-position.x - root.grab-dx, self.pointer-y - root.absolute-position.y - root.grab-dy);
+        }
+        released => {
+            root.released();
+        }
+    }
+    menu := SelectionMenu {
+        x: max(root.edge, min(root.mid-x - self.width / 2, root.width - self.width - root.edge));
+        y: root.menu-y;
+        actions: root.actions;
+        more-actions: root.more-actions;
+        more <=> root.more;
+        opacity: (root.menu-shown && !root.dragging && root.on-screen) ? 1 : 0;
+        visible: self.opacity > 0.01;
+        transform-scale: self.opacity > 0.5 ? 1 : 0.94;
+        animate opacity { duration: Theme.duration-base; easing: Theme.ease-decel; }
+        animate transform-scale { duration: Theme.duration-base; easing: Theme.ease-decel; }
+        picked(id) => {
+            root.picked(id);
+        }
+    }
+}

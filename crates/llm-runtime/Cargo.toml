@@ -1,0 +1,18 @@
+[package]
+name = "llm-runtime"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Local inference backends for Liquid Foundation Models (LFM2.5/LFM3/d1), AnythingLLM-compatible local servers, and Candle Gemma 3 GGUF models."
+
+[dependencies]
+common = { workspace = true }
+assistant-core = { workspace = true }
+model-registry = { workspace = true }
+anyhow = { workspace = true }
+serde_json = { workspace = true }
+tracing = { workspace = true }
+candle-core = "0.11"
+candle-transformers = "0.11"
+candle-nn = "0.11"
+tokenizers = "0.23"
